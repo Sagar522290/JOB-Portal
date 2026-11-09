@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { Link, useNavigate } from 'react-router-dom'
@@ -17,7 +17,7 @@ const Signup = () => {
         file: "",
     })
 
-    const { loading } = useSelector((state) => state.auth);
+    const { loading,user } = useSelector((state) => state.auth);
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -46,12 +46,33 @@ const Signup = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        const fullname = input.fullname.trim();
+        const email = input.email.trim().toLowerCase();
+        const phoneNumber = input.phoneNumber.trim();
+
+        if (fullname.length < 2) {
+            toast.error("Please enter your full name.");
+            return;
+        }
+        if (!/^\d{10,15}$/.test(phoneNumber)) {
+            toast.error("Please enter a valid phone number.");
+            return;
+        }
+        if (input.password.length < 6) {
+            toast.error("Password must be at least 6 characters.");
+            return;
+        }
+        if (!input.role) {
+            toast.error("Please select an account type.");
+            return;
+        }
+
         try {
             dispatch(setLoading(true));
             const formData = new FormData();
-            formData.append("fullname", input.fullname);
-            formData.append("email", input.email);
-            formData.append("phoneNumber", input.phoneNumber);
+            formData.append("fullname", fullname);
+            formData.append("email", email);
+            formData.append("phoneNumber", phoneNumber);
             formData.append("password", input.password);
             formData.append("role", input.role);
             if (input.file) formData.append("file", input.file);
@@ -72,12 +93,17 @@ const Signup = () => {
             const message = error.response?.data?.message || 'Unable to reach the server. Please try again.';
             toast.error(message, {
                 position: "top-right",
-                autoClose: 5000,
+                duration: 5000,
             });
         }finally {
             dispatch(setLoading(false));
         }
     }
+    useEffect(() => {
+        if (user) {
+            navigate("/", { replace: true });
+        }
+    }, [navigate, user]);
     return (
         <div className='flex min-h-screen items-center justify-center bg-gray-50 px-4'>
             <form onSubmit={handleSubmit} autoComplete="off" className='w-full max-w-md rounded-md border border-gray-300 bg-white p-6'>
@@ -114,6 +140,7 @@ const Signup = () => {
                         name="password"
                         autoComplete="new-password"
                         required
+                        minLength={6}
                         onChange={ChangeEventhandler}
                         placeholder="Create a password"
                         className="mb-5 w-full rounded-md border border-gray-300 px-4 py-2" />
@@ -126,6 +153,8 @@ const Signup = () => {
                         name="phoneNumber"
                         autoComplete="tel"
                         required
+                        inputMode="numeric"
+                        pattern="[0-9]{10,15}"
                         onChange={ChangeEventhandler}
                         placeholder="9876543210"
                         className="mb-5 w-full rounded-md border border-gray-300 px-4 py-2" />

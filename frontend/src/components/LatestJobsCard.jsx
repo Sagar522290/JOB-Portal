@@ -1,11 +1,22 @@
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
+
 const LatestJobsCard = ({ job }) => {
     return (
         <>
             <div className="flex min-h-64 flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
                 <div className="flex items-start justify-between gap-4">
-                    <div>
-                        <p className="text-sm font-medium text-[#6A38C2]">{job.company?.name || 'Company Name'}</p>
-                        <h1 className="mt-1 text-xl font-bold text-gray-900">{job.title}</h1>
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="shrink-0">
+                            <AvatarImage
+                                src="https://images.unsplash.com/photo-1633332755192-727a05c4013d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1470&q=80"
+                                alt="Company logo"
+                            />
+                            <AvatarFallback>{(job.company?.name || 'Company Name')[0]}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#6A38C2]">{job.company?.name || 'Company Name'}</p>
+                            <h1 className="mt-1 text-xl font-bold text-gray-900">{job.title}</h1>
+                        </div>
                     </div>
                     <span className="shrink-0 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">{job.position} positions</span>
                 </div>

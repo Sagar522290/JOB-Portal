@@ -9,6 +9,11 @@ import Browser from './components/Browser'
 import Profile from './components/Profile'
 import AppliedJobTable from './components/AppliedJobTable'
 import JobDescription from './components/JobDescription'
+import Companies from './admin/Companies'
+import AdminJobs from './admin/AdminJobs'
+import ApplicantsTable from './admin/ApplicantsTable'
+import ProtectedRoute from './admin/ProtectedRoute'
+import LegalPage from './components/LegalPage'
 
 const App = () => {
 
@@ -36,6 +41,22 @@ const App = () => {
     },
     {
       path: '/appliedjobs', element: <AppliedJobTable />
+    },
+    {
+      path: '/privacy', element: <LegalPage title="Privacy Policy" />
+    },
+    {
+      path: '/terms', element: <LegalPage title="Terms of Service" />
+    },
+
+    // Admin panel
+    {
+      element: <ProtectedRoute />,
+      children: [
+        { path: "/admin/companies", element: <Companies /> },
+        { path: "/admin/jobs", element: <AdminJobs /> },
+        { path: "/admin/jobs/:id/applicants", element: <ApplicantsTable /> }
+      ]
     },
   ])
 

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 
 export const Avatar = ({ children, className = '', ...props }) => (
   <div {...props} className={`relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-200 ${className}`}>
@@ -7,12 +7,18 @@ export const Avatar = ({ children, className = '', ...props }) => (
 )
 
 export const AvatarImage = ({ className = '', src, ...props }) => {
-  const safeSrc = typeof src === 'string' && src.trim() ? src : null
+  const safeSrc = typeof src === 'string' && src.trim() ? src.trim() : null
+  const [failedSrc, setFailedSrc] = useState(null)
 
-  if (!safeSrc) return null
+  if (!safeSrc || failedSrc === safeSrc) return null
 
   return (
-    <img src={safeSrc} className={`relative z-10 block h-full w-full object-cover ${className}`} {...props} />
+    <img
+      src={safeSrc}
+      onError={() => setFailedSrc(safeSrc)}
+      className={`absolute inset-0 z-10 h-full w-full object-cover object-center ${className}`}
+      {...props}
+    />
   )
 }
 

@@ -25,6 +25,26 @@ import { useDispatch } from "react-redux";
 import { setSingleJob } from "../redux/jobSlice";
 import toast from "react-hot-toast";
 
+const formatRelativeDate = (dateValue) => {
+    if (!dateValue) return "Not available";
+
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return "Not available";
+
+    const elapsedDays = Math.floor((Date.now() - date.getTime()) / 86_400_000);
+
+    if (elapsedDays <= 0) return "Today";
+    if (elapsedDays === 1) return "1 Day Ago";
+    if (elapsedDays < 30) return `${elapsedDays} Days Ago`;
+
+    const elapsedMonths = Math.floor(elapsedDays / 30);
+    if (elapsedMonths === 1) return "1 Month Ago";
+    if (elapsedMonths < 12) return `${elapsedMonths} Months Ago`;
+
+    const elapsedYears = Math.floor(elapsedDays / 365);
+    return elapsedYears === 1 ? "1 Year Ago" : `${elapsedYears} Years Ago`;
+};
+
 const JobDescription = () => {
 
     const params = useParams();
@@ -55,7 +75,7 @@ const JobDescription = () => {
 
         try {
             setIsApplying(true);
-            const res = await axios.get(`${APPLICATION_API_END_POINT}/apply/${jobId}`, {
+            const res = await axios.post(`${APPLICATION_API_END_POINT}/apply/${jobId}`, {}, {
                 withCredentials: true
             });
 
@@ -76,9 +96,8 @@ const JobDescription = () => {
             setIsApplying(false);
         }
     };
-    const postedDate = job.createdAt
-        ? new Date(job.createdAt).toLocaleDateString()
-        : "Not available";
+    const postedDate = formatRelativeDate(job.createdAt);
+    const totalApplicants = Array.isArray(job.applications) ? job.applications.length : 0;
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -92,7 +111,7 @@ const JobDescription = () => {
 
                     <div className="flex flex-col md:flex-row justify-between gap-6">
 
-                        <div className="flex gap-5">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
 
                             {/* Company Logo */}
                             <div className="h-20 w-20 rounded-xl bg-purple-50 flex items-center justify-center shrink-0">
@@ -100,7 +119,7 @@ const JobDescription = () => {
                             </div>
 
                             {/* Job Information */}
-                            <div>
+                            <div className="min-w-0">
                                 <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
                                     {job.title}
                                 </h1>
@@ -179,7 +198,12 @@ const JobDescription = () => {
 
                         <div>
                             <p className="text-sm text-gray-500">Posted Date</p>
-                            <h3 className="font-bold text-lg mt-1">3 Days Ago</h3>
+                            <h3 className="font-bold text-lg mt-1">{postedDate}</h3>
+                        </div>
+
+                        <div>
+                            <p className="text-sm text-gray-500">Total Applicants</p>
+                            <h3 className="font-bold text-lg mt-1">{totalApplicants}</h3>
                         </div>
 
                     </div>

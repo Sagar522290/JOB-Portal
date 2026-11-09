@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { USER_API_BASE_URL } from "../utils/constant";
 import { useDispatch, useSelector } from "react-redux";
 import { setUser } from "../redux/authSlice";
+import { Navigate } from "react-router-dom";
 
 import {
   Avatar,
@@ -89,18 +90,23 @@ const Profile = () => {
         });
         setProfile(loadedProfile);
         setDraft((current) => loadedProfile(current));
+        dispatch(setUser(user));
       } catch (error) {
         console.error("Unable to load profile resume.", error);
       }
     };
 
     loadProfile();
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     const savedProfile = { ...profile };
     localStorage.setItem("jobPortalProfile", JSON.stringify(savedProfile));
   }, [profile]);
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   const openEditor = () => {
     setDraft(profile);
@@ -310,7 +316,14 @@ const Profile = () => {
                               profile: updatedProfile,
                             }));
                             setIsEditing(false);
-                            toast.success(response.data.message || "Profile updated successfully.");
+                            if (response.data.warning) {
+                              toast(response.data.message || "Profile updated, but some files could not be uploaded.", {
+                                icon: "!",
+                                duration: 5000,
+                              });
+                            } else {
+                              toast.success(response.data.message || "Profile updated successfully.");
+                            }
                           } catch (error) {
                             const uploadFailed = error.response?.status === 403 ||
                               error.response?.data?.message?.toLowerCase().includes("upload");

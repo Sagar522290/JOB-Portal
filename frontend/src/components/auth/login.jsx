@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { setLoading, setUser } from '../../redux/authSlice.js'
 
 export const Login = () => {
 
-    const { loading } = useSelector((state) => state.auth);
+    const { loading, user } = useSelector((state) => state.auth);
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -26,7 +26,11 @@ export const Login = () => {
         e.preventDefault();
         try {
             dispatch(setLoading(true));
-            const res = await axios.post(`${USER_API_BASE_URL}/login`, input, {
+            const credentials = {
+                ...input,
+                email: input.email.trim().toLowerCase(),
+            };
+            const res = await axios.post(`${USER_API_BASE_URL}/login`, credentials, {
                 headers: {
                     'Content-Type': 'application/json',
                 },
@@ -52,6 +56,12 @@ export const Login = () => {
         }
         console.log(input);
     }
+
+    useEffect(()=>{
+        if(user){
+            navigate("/")
+        }
+    }, [navigate, user])
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">

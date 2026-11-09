@@ -1,4 +1,7 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
+
+const currentYear = new Date().getFullYear()
 
 const Footer = () => {
   return (
@@ -23,13 +26,13 @@ const Footer = () => {
             <div>
               <h3 className="font-semibold">Legal</h3>
               <div className="mt-3 flex flex-col gap-2 text-sm text-slate-400">
-                <a href="/privacy" className="transition hover:text-white">Privacy Policy</a>
-                <a href="/terms" className="transition hover:text-white">Terms of Service</a>
+                <Link to="/privacy" className="transition hover:text-white">Privacy Policy</Link>
+                <Link to="/terms" className="transition hover:text-white">Terms of Service</Link>
               </div>
             </div>
           </div>
           <p className="pt-6 text-center text-sm text-slate-400">
-            &copy; {new Date().getFullYear()} JobPortal. All rights reserved.
+            &copy; {currentYear} JobPortal. All rights reserved.
           </p>
         </div>
       </footer>

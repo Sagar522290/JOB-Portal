@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
+import { Bookmark } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const Job = ({ job }) => {
@@ -59,13 +60,13 @@ const Job = ({ job }) => {
           aria-label={isSaved ? 'Remove saved job' : 'Save job'}
           aria-pressed={isSaved}
           onClick={toggleSavedJob}
-          className={`grid size-10 shrink-0 place-items-center rounded-full border text-xl transition ${
+          className={`grid size-10 shrink-0 place-items-center rounded-full border transition ${
             isSaved
               ? 'border-[#6A38C2] bg-[#6A38C2] text-white hover:bg-[#5529a6]'
               : 'border-gray-300 bg-white text-gray-600 hover:border-[#6A38C2] hover:text-[#6A38C2]'
           }`}
         >
-          {isSaved ? '\u2665' : '\u2661'}
+          <Bookmark aria-hidden="true" className={`size-5 ${isSaved ? 'fill-current' : ''}`} />
         </button>
       </div>
 

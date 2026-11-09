@@ -4,11 +4,15 @@ import FilterCard from './FilterCard'
 import Job from './Job'
 import { useSelector } from 'react-redux'
 import useGetAllJobs from '../hooks/useGetAllJobs'
+import { useSearchParams } from 'react-router-dom'
 
 const Jobs = () => {
     useGetAllJobs()
     const jobs = useSelector((store) => store.job.allJobs)
     const loading = useSelector((store) => store.job.loading)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const category = searchParams.get('category') || ''
+    const searchQuery = (searchParams.get('search') || '').trim().toLowerCase()
     const [location, setLocation] = useState('')
     const [jobTypes, setJobTypes] = useState([])
 
@@ -26,9 +30,24 @@ const Jobs = () => {
             const typeMatches = jobTypes.length === 0 || jobTypes.some((type) =>
                 jobType.includes(type.toLowerCase().replace(/[\s_-]/g, ''))
             )
-            return locationMatches && typeMatches
+            const categoryContent = [
+                job.title,
+                job.description,
+                job.category,
+                ...(job.requirements || [])
+            ]
+            const searchableContent = [
+                ...categoryContent,
+                job.company?.name,
+                job.location,
+                job.jobType
+            ].join(' ').toLowerCase()
+            const searchMatches = !searchQuery || searchableContent.includes(searchQuery)
+            const categoryMatches = !category ||
+                categoryContent.join(' ').toLowerCase().includes(category.toLowerCase())
+            return locationMatches && typeMatches && categoryMatches && searchMatches
         })
-    }, [jobs, location, jobTypes])
+    }, [jobs, location, jobTypes, category, searchQuery])
 
     const toggleJobType = (type) => {
         setJobTypes((current) => current.includes(type)
@@ -39,6 +58,7 @@ const Jobs = () => {
     const clearFilters = () => {
         setLocation('')
         setJobTypes([])
+        setSearchParams({})
     }
 
     return (
@@ -65,6 +85,8 @@ const Jobs = () => {
                             <div>
                                 <p className='text-sm font-medium text-[#6A38C2]'>{filteredJobs.length} opportunities</p>
                                 <h1 className='mt-1 text-2xl font-bold text-gray-900'>Available Jobs</h1>
+                                {searchQuery && <p className='mt-1 text-sm text-gray-500'>Search: {searchParams.get('search')}</p>}
+                                {category && <p className='mt-1 text-sm text-gray-500'>Category: {category}</p>}
                             </div>
                             <select className='w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 sm:w-auto'>
                                 <option>Newest first</option>

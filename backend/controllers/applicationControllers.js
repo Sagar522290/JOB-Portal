@@ -7,9 +7,9 @@ export const applyJob = async (req, res) => {
     try {
         const userId = req.id;
         const jobId = req.params.id;
-        if (!jobId) {
+        if (!mongoose.isValidObjectId(jobId)) {
             return res.status(400).json({
-                message: "Job is required",
+                message: "Invalid job ID.",
                 success: false
             })
         }
@@ -63,11 +63,8 @@ export const getAppliedJobs = async (req, res) => {
             }
 
         });
-        if (!application) {
-            return res.status(404).json({
-                message: "No applications found.",
-                success: false
-            })
+        if (application.length === 0) {
+            return res.status(200).json({ application: [], success: true });
         }
         return res.status(200).json({
             application,
@@ -75,6 +72,10 @@ export const getAppliedJobs = async (req, res) => {
         })
     } catch (error) {
         console.log(error);
+        return res.status(500).json({
+            message: "Something went wrong while fetching applications.",
+            success: false
+        });
     }
 }
 
@@ -83,12 +84,19 @@ export const getApplicants = async (req, res) => {
     try {
         const jobId = req.params.id;
 
+        if (!mongoose.Types.ObjectId.isValid(jobId)) {
+            return res.status(400).json({
+                message: "Invalid job ID.",
+                success: false
+            });
+        }
+
         const job = await Job.findById(jobId)
             .populate({
                 path: "applications",
                 populate: {
                     path: "applicant",
-                    select: "fullname email phoneNumber"
+                    select: "fullname email phoneNumber profile.resume profile.resumeOriginalName"
                 }
             });
 
@@ -98,6 +106,15 @@ export const getApplicants = async (req, res) => {
                 success: false
             });
         }
+
+        if (String(job.created_by) !== String(req.id)) {
+            return res.status(403).json({
+                message: "You are not authorized to view these applicants.",
+                success: false
+            });
+        }
+
+        job.applications = job.applications.filter((application) => application?.applicant);
 
         return res.status(200).json({
             job,
@@ -144,11 +161,18 @@ export const updateStatus = async (req, res) => {
             });
         }
 
-        const application = await Application.findOne({ _id: applicationId });
+        const application = await Application.findOne({ _id: applicationId }).populate("job");
 
         if (!application) {
             return res.status(404).json({
                 message: "Application not found.",
+                success: false
+            });
+        }
+
+        if (!application.job || String(application.job.created_by) !== String(req.id)) {
+            return res.status(403).json({
+                message: "You are not authorized to update this application.",
                 success: false
             });
         }
@@ -171,5 +195,3 @@ export const updateStatus = async (req, res) => {
         });
     }
 };
-
-

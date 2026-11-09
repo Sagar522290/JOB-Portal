@@ -8,7 +8,7 @@ const router = express.Router();
 
 router.route("/register").post(singleUpload, register);
 router.route("/login").post(login);
-router.route("/logout").get(isAuthentication, logOut);
+router.route("/logout").post(logOut);
 router.route("/profile").get(isAuthentication, getProfile);
 router.route("/profile/update").post(isAuthentication, profileUpload, updateProfile);
 

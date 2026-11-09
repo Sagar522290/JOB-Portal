@@ -15,7 +15,19 @@ export const register = async (req, res) => {
                 success: false
             })
         } 
-        const user = await User.findOne({ email });
+        const normalizedFullname = fullname.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedPhone = String(phoneNumber).replace(/\D/g, "");
+
+        if (normalizedFullname.length < 2 || !["student", "recruiter"].includes(role) ||
+            !/^\d{10,15}$/.test(normalizedPhone) || password.length < 6) {
+            return res.status(400).json({
+                message: "Please provide valid signup information.",
+                success: false
+            });
+        }
+
+        const user = await User.findOne({ email: normalizedEmail });
         if (user) {
             return res.status(400).json({
                 message: "User already exist with this email.",
@@ -39,9 +51,9 @@ export const register = async (req, res) => {
         }
 
         await User.create({
-            fullname,
-            email,
-            phoneNumber,
+            fullname: normalizedFullname,
+            email: normalizedEmail,
+            phoneNumber: normalizedPhone,
             password: hashedPassword,
             role,
             profile: {
@@ -77,7 +89,8 @@ export const login = async (req, res) => {
             })
         }
 
-        let user = await User.findOne({ email });
+        const normalizedEmail = String(email).trim().toLowerCase();
+        let user = await User.findOne({ email: normalizedEmail });
         if (!user) {
             return res.status(400).json({
                 message: "Incorrect email or password.",
@@ -114,27 +127,39 @@ export const login = async (req, res) => {
             role: user.role,
             profile: user.profile
         }
-        return res.status(200).cookie("token", token, { maxAge: 1 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'strict' }).json({
+        const cookieOptions = {
+            maxAge: 1 * 24 * 60 * 60 * 1000,
+            httpOnly: true,
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/"
+        };
+        return res.status(200).cookie("token", token, cookieOptions).json({
             message: `Welcome back ${user.fullname}`, user,
             success: true
         })
     } catch (error) {
         console.log(error);
-
+        return res.status(500).json({
+            message: "Unable to login. Please try again.",
+            success: false
+        })
     }
 }
 
 // LogOut
-export const logOut = async (req, res) => {
-    try {
-        return res.status(200).cookie("token", "", { maxAge: 0 }).json({
-            message: "Logged out successfully.",
-            success: true
-        })
-    } catch (error) {
-        console.log(error);
+export const logOut = (req, res) => {
+    res.clearCookie("token", {
+        httpOnly: true,
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/"
+    });
 
-    }
+    return res.status(200).json({
+        message: "Logged out successfully.",
+        success: true
+    });
 }
 
 // Update Profile
@@ -152,8 +177,12 @@ export const updateProfile = async (req, res) => {
             })
         }
 
-        if (email && email !== user.email) {
-            const existingUser = await User.findOne({ email });
+        const normalizedEmail = email !== undefined
+            ? String(email).trim().toLowerCase()
+            : user.email;
+
+        if (email !== undefined && normalizedEmail !== user.email) {
+            const existingUser = await User.findOne({ email: normalizedEmail });
             if (existingUser) {
                 return res.status(400).json({
                     message: "Email already in use.",
@@ -174,10 +203,10 @@ export const updateProfile = async (req, res) => {
 
         // updating data
         if (fullname) user.fullname = fullname;
-        if (email) user.email = email;
+        if (email !== undefined) user.email = normalizedEmail;
         if (phoneNumber !== undefined && phoneNumber !== "") {
-            const normalizedPhoneNumber = Number(String(phoneNumber).replace(/\D/g, ""));
-            if (!Number.isSafeInteger(normalizedPhoneNumber)) {
+            const normalizedPhoneNumber = String(phoneNumber).replace(/\D/g, "");
+            if (!/^\d{10,15}$/.test(normalizedPhoneNumber)) {
                 return res.status(400).json({
                     message: "Please enter a valid phone number.",
                     success: false
@@ -190,27 +219,38 @@ export const updateProfile = async (req, res) => {
 
         const resumeFile = req.files?.file?.[0] || req.file;
         const uploadedPhoto = req.files?.profilePhoto?.[0];
+        const uploadWarnings = [];
 
         if (resumeFile) {
-            const fileUri = getDataUri(resumeFile);
-            const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
-                folder: "job-portal/resumes",
-                resource_type: "raw",
-                use_filename: true,
-                unique_filename: false
-            });
+            try {
+                const fileUri = getDataUri(resumeFile);
+                const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                    folder: "job-portal/resumes",
+                    resource_type: "raw",
+                    use_filename: true,
+                    unique_filename: false
+                });
 
-            user.profile.resume = cloudResponse.secure_url;
-            user.profile.resumeOriginalName = resumeFile.originalname;
+                user.profile.resume = cloudResponse.secure_url;
+                user.profile.resumeOriginalName = resumeFile.originalname;
+            } catch (error) {
+                console.error("Resume upload failed:", error);
+                uploadWarnings.push("resume");
+            }
         }
 
         if (uploadedPhoto) {
-            const photoUri = getDataUri(uploadedPhoto);
-            const cloudResponse = await cloudinary.uploader.upload(photoUri.content, {
-                folder: "job-portal/profile-photos",
-                resource_type: "image"
-            });
-            user.profile.profilePhoto = cloudResponse.secure_url;
+            try {
+                const photoUri = getDataUri(uploadedPhoto);
+                const cloudResponse = await cloudinary.uploader.upload(photoUri.content, {
+                    folder: "job-portal/profile-photos",
+                    resource_type: "image"
+                });
+                user.profile.profilePhoto = cloudResponse.secure_url;
+            } catch (error) {
+                console.error("Profile photo upload failed:", error);
+                uploadWarnings.push("profile image");
+            }
         }
         await user.save();
 
@@ -224,8 +264,11 @@ export const updateProfile = async (req, res) => {
         };
 
         return res.status(200).json({
-            message: "Profile updated successfully.",
+            message: uploadWarnings.length
+                ? `Profile updated. Cloudinary upload is blocked for ${uploadWarnings.join(" and ")}.`
+                : "Profile updated successfully.",
             success: true,
+            warning: uploadWarnings.length > 0,
             user: updatedUser
         })
     } catch (error) {

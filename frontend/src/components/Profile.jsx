@@ -117,7 +117,15 @@ const Profile = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) {
+    const resumeExtensions = [".pdf", ".doc", ".docx"];
+    const fileExtension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    const supportedResumeType = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ].includes(file.type);
+
+    if (!resumeExtensions.includes(fileExtension) || (!supportedResumeType && file.type && file.type !== "application/octet-stream")) {
       event.target.value = "";
       toast.error("Please upload a PDF, DOC, or DOCX resume.");
       return;
@@ -129,16 +137,11 @@ const Profile = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setDraft((current) => ({
-        ...current,
-        resumeName: file.name,
-        resumeUrl: reader.result,
-        resumeFile: file,
-      }));
-    };
-    reader.readAsDataURL(file);
+    setDraft((current) => ({
+      ...current,
+      resumeName: file.name,
+      resumeFile: file,
+    }));
   };
 
   const handleProfilePhotoUpload = (event) => {
@@ -316,22 +319,9 @@ const Profile = () => {
                               profile: updatedProfile,
                             }));
                             setIsEditing(false);
-                            if (response.data.warning) {
-                              toast(response.data.message || "Profile updated, but some files could not be uploaded.", {
-                                icon: "!",
-                                duration: 5000,
-                              });
-                            } else {
-                              toast.success(response.data.message || "Profile updated successfully.");
-                            }
+                            toast.success(response.data.message || "Profile updated successfully.");
                           } catch (error) {
-                            const uploadFailed = error.response?.status === 403 ||
-                              error.response?.data?.message?.toLowerCase().includes("upload");
-                            toast.error(
-                              uploadFailed
-                                ? "File upload failed. Please try again later."
-                                : error.response?.data?.message || "Profile update failed."
-                            );
+                            toast.error(error.response?.data?.message || "Profile update failed.");
                           } finally {
                             setIsSaving(false);
                           }

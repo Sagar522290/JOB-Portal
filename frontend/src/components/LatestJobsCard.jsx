@@ -1,6 +1,9 @@
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
+import { useNavigate } from 'react-router-dom'
 
 const LatestJobsCard = ({ job }) => {
+    const navigate = useNavigate()
+
     return (
         <>
             <div className="flex min-h-64 flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
@@ -32,6 +35,15 @@ const LatestJobsCard = ({ job }) => {
                             {requirement.trim()}
                         </span>
                     ))}
+                </div>
+                <div className="mt-4 border-t border-gray-100 pt-4">
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/description/${job._id}`)}
+                        className="w-full rounded-lg bg-[#6A38C2] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#572da4] focus:outline-none focus:ring-2 focus:ring-[#6A38C2] focus:ring-offset-2"
+                    >
+                        View Details
+                    </button>
                 </div>
             </div>
         </>

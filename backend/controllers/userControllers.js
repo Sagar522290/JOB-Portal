@@ -1,8 +1,9 @@
 import { User } from '../models/userModel.js';
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import getDataUri from '../utils/datauri.js';
-import cloudinary from '../utils/cloudinary.js';
+import { randomUUID } from "node:crypto";
+import { extname } from "node:path";
+import { uploadBuffer } from '../utils/cloudinary.js';
 
 // Register
 export const register = async (req, res) => {
@@ -39,14 +40,16 @@ export const register = async (req, res) => {
         let profilePhoto = "";
         if (req.file) {
             try {
-                const fileUri = getDataUri(req.file);
-                const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                const cloudResponse = await uploadBuffer(req.file.buffer, {
                     folder: "job-portal/profile-photos",
                     resource_type: "image"
                 });
                 profilePhoto = cloudResponse.secure_url;
             } catch (error) {
-                console.error("Profile photo upload failed during signup:", error);
+                console.error("Profile photo upload failed during signup:", {
+                    http_code: error.http_code,
+                    message: error.message
+                });
             }
         }
 
@@ -219,37 +222,52 @@ export const updateProfile = async (req, res) => {
 
         const resumeFile = req.files?.file?.[0] || req.file;
         const uploadedPhoto = req.files?.profilePhoto?.[0];
-        const uploadWarnings = [];
-
         if (resumeFile) {
             try {
-                const fileUri = getDataUri(resumeFile);
-                const cloudResponse = await cloudinary.uploader.upload(fileUri.content, {
+                const resumeExtension = extname(resumeFile.originalname).toLowerCase();
+                if (![".pdf", ".doc", ".docx"].includes(resumeExtension)) {
+                    return res.status(400).json({
+                        message: "Please upload a PDF, DOC, or DOCX resume.",
+                        success: false
+                    });
+                }
+
+                const cloudResponse = await uploadBuffer(resumeFile.buffer, {
                     folder: "job-portal/resumes",
                     resource_type: "raw",
-                    use_filename: true,
-                    unique_filename: false
+                    public_id: `${randomUUID()}${resumeExtension}`
                 });
 
                 user.profile.resume = cloudResponse.secure_url;
                 user.profile.resumeOriginalName = resumeFile.originalname;
             } catch (error) {
-                console.error("Resume upload failed:", error);
-                uploadWarnings.push("resume");
+                console.error("Resume upload failed:", {
+                    http_code: error.http_code,
+                    message: error.message
+                });
+                return res.status(502).json({
+                    message: getCloudinaryUploadErrorMessage(error, "resume"),
+                    success: false
+                });
             }
         }
 
         if (uploadedPhoto) {
             try {
-                const photoUri = getDataUri(uploadedPhoto);
-                const cloudResponse = await cloudinary.uploader.upload(photoUri.content, {
+                const cloudResponse = await uploadBuffer(uploadedPhoto.buffer, {
                     folder: "job-portal/profile-photos",
                     resource_type: "image"
                 });
                 user.profile.profilePhoto = cloudResponse.secure_url;
             } catch (error) {
-                console.error("Profile photo upload failed:", error);
-                uploadWarnings.push("profile image");
+                console.error("Profile photo upload failed:", {
+                    http_code: error.http_code,
+                    message: error.message
+                });
+                return res.status(502).json({
+                    message: getCloudinaryUploadErrorMessage(error, "profile image"),
+                    success: false
+                });
             }
         }
         await user.save();
@@ -264,11 +282,8 @@ export const updateProfile = async (req, res) => {
         };
 
         return res.status(200).json({
-            message: uploadWarnings.length
-                ? `Profile updated. Cloudinary upload is blocked for ${uploadWarnings.join(" and ")}.`
-                : "Profile updated successfully.",
+            message: "Profile updated successfully.",
             success: true,
-            warning: uploadWarnings.length > 0,
             user: updatedUser
         })
     } catch (error) {
@@ -284,6 +299,25 @@ export const updateProfile = async (req, res) => {
         })
     }
 }
+
+const getCloudinaryUploadErrorMessage = (error, fileType) => {
+    const cloudinaryError = error?.error || error;
+    const statusCode = Number(cloudinaryError?.http_code);
+    const errorMessage = cloudinaryError?.message || "";
+
+    if (/cloud_name mismatch|invalid cloud_name/i.test(errorMessage)) {
+        return `Cloudinary ${fileType} upload failed because CLOUD_NAME is invalid or does not match API_KEY and API_SECRET. Copy all three values from the same Cloudinary product environment, update backend/.env, and restart the backend.`;
+    }
+
+    if (statusCode === 403) {
+        return `Cloudinary denied permission to upload the ${fileType}. Enable upload/create permission for the configured API key in Cloudinary, then update the backend credentials and restart the server.`;
+    }
+    if (statusCode === 401) {
+        return `Cloudinary rejected the credentials for the ${fileType} upload. Check CLOUD_NAME, API_KEY, and API_SECRET in the backend environment.`;
+    }
+
+    return `Cloudinary could not upload the ${fileType}${errorMessage ? `: ${errorMessage}` : "."}`;
+};
 
 export const getProfile = async (req, res) => {
     try {

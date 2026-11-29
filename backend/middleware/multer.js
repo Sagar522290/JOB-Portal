@@ -1,4 +1,5 @@
 import multer from "multer";
+import { extname } from "node:path";
 
 const storage = multer.memoryStorage();
 
@@ -27,8 +28,13 @@ export const profileUpload = multer({
             "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         ];
+        const resumeExtensions = [".pdf", ".doc", ".docx"];
+        const resumeExtension = extname(file.originalname).toLowerCase();
+        const hasResumeType = resumeTypes.includes(file.mimetype) ||
+            (!file.mimetype || file.mimetype === "application/octet-stream") &&
+            resumeExtensions.includes(resumeExtension);
 
-        if (file.fieldname === "file" && resumeTypes.includes(file.mimetype)) {
+        if (file.fieldname === "file" && hasResumeType && resumeExtensions.includes(resumeExtension)) {
             callback(null, true);
             return;
         }

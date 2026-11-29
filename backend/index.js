@@ -44,7 +44,7 @@ app.get('/',(req, res)=>{
 app.use((error, req, res, next) => {
     if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
         return res.status(400).json({
-            message: "Profile image size must be 5 MB or less.",
+            message: "Uploaded file must be 5 MB or less.",
             success: false
         });
     }
